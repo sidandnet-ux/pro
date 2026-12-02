@@ -1,0 +1,20 @@
+
+{
+  "name": "CLEAR Priority Manager",
+  "short_name": "CLEAR",
+  "description": "Personal offline task and priority manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fb",
+  "theme_color": "#172554",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
