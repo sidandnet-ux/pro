@@ -1,0 +1,355 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<meta name="description" content="Your personal offline priority manager">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>CLEAR – Priority Manager</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172554;background:#f4f6fb}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#172554;color:white;padding:24px 18px}
+header h1{margin:0;font-size:25px}
+header p{color:#cbd5e1;margin:5px 0}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:white;border-radius:16px;padding:17px;margin-bottom:14px;box-shadow:0 2px 12px #1725540b}
+h2{font-size:18px;margin:0 0 12px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:12px;border:1px solid #dbe1eb;border-radius:10px;background:white;color:#172554}
+button{border:0;border-radius:10px;padding:11px 14px;background:#1d4ed8;color:white;font-weight:600;cursor:pointer}
+button.secondary{background:#e8eefc;color:#1e40af}
+button.danger{background:#fee2e2;color:#991b1b}
+button:disabled{opacity:.4}
+form{display:grid;gap:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:#eff4ff;padding:12px;border-radius:12px;text-align:center}
+.stat strong{font-size:24px;display:block}
+.task{border:1px solid #e5e9f1;border-radius:12px;padding:12px;margin:9px 0}
+.task.done{opacity:.55}
+.task.done .taskname{text-decoration:line-through}
+.tasktop{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.taskname{font-weight:650;overflow-wrap:anywhere}
+.meta{font-size:12px;color:#64748b;margin-top:5px}
+.actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+.actions button{font-size:12px;padding:7px 10px}
+.tag{font-size:11px;padding:4px 8px;border-radius:20px;background:#e8eefc;color:#1e40af}
+.empty{color:#64748b;text-align:center;padding:20px}
+.timer{text-align:center}
+#clock{font-size:48px;font-weight:750;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+nav button{flex:1}
+footer{text-align:center;color:#64748b;font-size:12px;padding:20px}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CLEAR</h1>
+  <p>Your personal priority manager</p>
+</header>
+
+<main>
+  <nav>
+    <button class="secondary" onclick="showSection('dashboard')">Dashboard</button>
+    <button class="secondary" onclick="showSection('tasks')">All tasks</button>
+    <button class="secondary" onclick="showSection('review')">Weekly review</button>
+  </nav>
+
+  <section id="dashboard">
+    <div class="card">
+      <h2>Today's progress</h2>
+      <div class="stats">
+        <div class="stat"><strong id="total">0</strong><small>Total</small></div>
+        <div class="stat"><strong id="completed">0</strong><small>Done</small></div>
+        <div class="stat"><strong id="remaining">0</strong><small>Pending</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>My top 3 priorities</h2>
+      <div id="topTasks"></div>
+    </div>
+
+    <div class="card">
+      <h2>Add a task</h2>
+      <form id="taskForm">
+        <input id="taskName" placeholder="What needs to be done?" required maxlength="160">
+        <div class="grid">
+          <select id="priority">
+            <option value="Important">Important</option>
+            <option value="Urgent">Urgent + important</option>
+            <option value="Optional">Can wait</option>
+          </select>
+          <select id="category">
+            <option>Work</option>
+            <option>Study</option>
+            <option>Personal</option>
+            <option>Health</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <label for="deadline">Deadline (optional)</label>
+        <input type="date" id="deadline">
+        <button type="submit">+ Add task</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>All pending tasks</h2>
+      <div id="pendingTasks"></div>
+    </div>
+  </section>
+
+  <section id="tasks" hidden>
+    <div class="card">
+      <h2>Task list</h2>
+      <input id="search" placeholder="Search tasks..." oninput="render()">
+      <div id="allTasks"></div>
+    </div>
+  </section>
+
+  <section id="review" hidden>
+    <div class="card">
+      <h2>Last 7 days</h2>
+      <div class="stats">
+        <div class="stat"><strong id="weekDone">0</strong><small>Completed</small></div>
+        <div class="stat"><strong id="weekPending">0</strong><small>Pending</small></div>
+        <div class="stat"><strong id="weekRate">0%</strong><small>Completion</small></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Data backup</h2>
+      <p class="meta">Save a backup file or restore your tasks from an earlier backup.</p>
+      <button onclick="backup()">Export backup</button>
+      <p><input type="file" id="restoreFile" accept=".json,application/json"></p>
+      <button class="secondary" onclick="restore()">Restore backup</button>
+    </div>
+    <div class="card">
+      <h2>Storage</h2>
+      <p id="storageInfo" class="meta">Checking local storage...</p>
+    </div>
+  </section>
+
+  <div class="card timer">
+    <h2>Focus timer</h2>
+    <div id="clock">25:00</div>
+    <div class="actions" style="justify-content:center">
+      <button onclick="startTimer()">Start</button>
+      <button class="secondary" onclick="pauseTimer()">Pause</button>
+      <button class="secondary" onclick="resetTimer()">Reset</button>
+    </div>
+    <p class="meta">One task at a time. Take a break after your focus session.</p>
+  </div>
+</main>
+<footer>Private by design · Stored on this device</footer>
+
+<script>
+const DB_NAME = "clear-priority-db";
+const STORE = "tasks";
+let db;
+let tasks = [];
+let timerSeconds = 25 * 60;
+let timerHandle = null;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=()=>{
+      const store=req.result.createObjectStore(STORE,{keyPath:"id"});
+      store.createIndex("createdAt","createdAt");
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+function request(req){
+  return new Promise((resolve,reject)=>{
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function save(task){
+  await request(db.transaction(STORE,"readwrite").objectStore(STORE).put(task));
+}
+async function remove(id){
+  await request(db.transaction(STORE,"readwrite").objectStore(STORE).delete(id));
+}
+async function load(){
+  tasks=await request(db.transaction(STORE,"readonly").objectStore(STORE).getAll());
+  tasks.sort((a,b)=>b.createdAt-a.createdAt);
+  render();
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+document.getElementById("taskForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const name=document.getElementById("taskName").value.trim();
+  if(!name)return;
+  const task={
+    id:crypto.randomUUID(),
+    name,
+    priority:document.getElementById("priority").value,
+    category:document.getElementById("category").value,
+    deadline:document.getElementById("deadline").value,
+    top:false,
+    done:false,
+    createdAt:Date.now(),
+    completedAt:null
+  };
+  await save(task);
+  e.target.reset();
+  await load();
+});
+
+async function toggleDone(id){
+  const t=tasks.find(x=>x.id===id);
+  if(!t)return;
+  t.done=!t.done;
+  t.completedAt=t.done?Date.now():null;
+  if(t.done)t.top=false;
+  await save(t);
+  await load();
+}
+async function toggleTop(id){
+  const t=tasks.find(x=>x.id===id);
+  if(!t)return;
+  const current=tasks.filter(x=>x.top&&!x.done).length;
+  if(!t.top&&current>=3){
+    alert("You can have only three active top priorities.");
+    return;
+  }
+  t.top=!t.top;
+  await save(t);
+  await load();
+}
+async function deleteTask(id){
+  if(!confirm("Delete this task?"))return;
+  await remove(id);
+  await load();
+}
+function taskHTML(t){
+  return `<div class="task ${t.done?'done':''}">
+    <div class="tasktop">
+      <span class="taskname">${esc(t.name)}</span>
+      <span class="tag">${esc(t.priority)}</span>
+    </div>
+    <div class="meta">${esc(t.category)} · ${t.deadline?'Due '+esc(t.deadline):'No deadline'}</div>
+    <div class="actions">
+      <button onclick="toggleDone('${t.id}')">${t.done?'Undo':'Complete'}</button>
+      ${!t.done?`<button class="secondary" onclick="toggleTop('${t.id}')">${t.top?'Remove from top 3':'Make top 3'}</button>`:''}
+      <button class="danger" onclick="deleteTask('${t.id}')">Delete</button>
+    </div>
+  </div>`;
+}
+function render(){
+  const pending=tasks.filter(t=>!t.done);
+  const done=tasks.filter(t=>t.done);
+  document.getElementById("total").textContent=tasks.length;
+  document.getElementById("completed").textContent=done.length;
+  document.getElementById("remaining").textContent=pending.length;
+
+  const top=pending.filter(t=>t.top);
+  document.getElementById("topTasks").innerHTML=
+    top.length?top.map(taskHTML).join(""):'<div class="empty">Choose up to three priorities below.</div>';
+
+  document.getElementById("pendingTasks").innerHTML=
+    pending.filter(t=>!t.top).length?
+    pending.filter(t=>!t.top).map(taskHTML).join(""):'<div class="empty">No other pending tasks.</div>';
+
+  const query=(document.getElementById("search")?.value||"").toLowerCase();
+  document.getElementById("allTasks").innerHTML=
+    tasks.filter(t=>t.name.toLowerCase().includes(query))
+      .map(taskHTML).join("")||'<div class="empty">No tasks found.</div>';
+
+  const cutoff=Date.now()-7*24*60*60*1000;
+  const recent=tasks.filter(t=>t.createdAt>=cutoff|| (t.completedAt&&t.completedAt>=cutoff));
+  const weekDone=recent.filter(t=>t.completedAt&&t.completedAt>=cutoff).length;
+  const weekPending=recent.filter(t=>!t.done).length;
+  const rate=recent.length?Math.round(weekDone/recent.length*100):0;
+  document.getElementById("weekDone").textContent=weekDone;
+  document.getElementById("weekPending").textContent=weekPending;
+  document.getElementById("weekRate").textContent=rate+"%";
+  document.getElementById("storageInfo").textContent=
+    "Your tasks are stored in IndexedDB in this browser on this device.";
+}
+
+function showSection(id){
+  ["dashboard","tasks","review"].forEach(s=>{
+    document.getElementById(s).hidden=s!==id;
+  });
+  render();
+}
+
+function backup(){
+  const blob=new Blob([JSON.stringify({
+    version:1,exportedAt:new Date().toISOString(),tasks
+  },null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="clear-backup.json";a.click();
+  URL.revokeObjectURL(url);
+}
+async function restore(){
+  const file=document.getElementById("restoreFile").files[0];
+  if(!file){alert("Choose a backup file first.");return;}
+  try{
+    const data=JSON.parse(await file.text());
+    if(data.version!==1||!Array.isArray(data.tasks))throw Error();
+    if(!confirm("Replace your current tasks with this backup?"))return;
+    const tx=db.transaction(STORE,"readwrite");
+    const store=tx.objectStore(STORE);
+    store.clear();
+    data.tasks.forEach(t=>{
+      if(t.id&&typeof t.name==="string")store.put(t);
+    });
+    tx.oncomplete=load;
+    tx.onerror=()=>alert("Could not restore backup.");
+  }catch(e){alert("This backup file is invalid.");}
+}
+
+function updateClock(){
+  const m=Math.floor(timerSeconds/60);
+  const s=timerSeconds%60;
+  document.getElementById("clock").textContent=
+    String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+function startTimer(){
+  if(timerHandle)return;
+  timerHandle=setInterval(()=>{
+    if(timerSeconds>0){timerSeconds--;updateClock();}
+    else{pauseTimer();alert("Focus session complete. Take a break!");}
+  },1000);
+}
+function pauseTimer(){
+  clearInterval(timerHandle);timerHandle=null;
+}
+function resetTimer(){
+  pauseTimer();timerSeconds=25*60;updateClock();
+}
+
+(async()=>{
+  try{
+    db=await openDB();
+    await load();
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("./sw.js").catch(console.error);
+    }
+  }catch(e){
+    alert("Local database could not be opened. Please check browser storage settings.");
+  }
+})();
+</script>
+</body>
+</html>
